@@ -6,7 +6,7 @@ import { spaces, panes, agents, exec, readTextFile, writeTextFile, notify, watch
 import { I, join, base, find, shown, leftTool, toggleTerminal, toggleMaximize, terminalView, setView, toggleView, activeSpace, projectOf,
   gitMarks, refreshGit, markOf, vcsColor, fileColor, languageOf, LANG_NAME, syntax, listDir, kindOf, tabKey, editorOf, setEditor,
   openTab, openFile, closeTabs, toggleDiff, sideBySide, diffList, applyHunk, menu, goTo, dark, doAction, confirm, commitDialog, git } from "./lib.js";
-import { gitItems, gitMenu, compareDirWithBranch, Commit, Picker, Prompt, Confirm, Merge, mergeDialog, loadBlame, loadHistory, openCommit } from "./git.js";
+import { gitItems, gitMenu, compareDirWithBranch, BranchCompare, Commit, Picker, Prompt, Confirm, Merge, mergeDialog, loadBlame, loadHistory, openCommit } from "./git.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
@@ -1044,7 +1044,7 @@ class Viewer extends EditorArea {
 // ================================================================= the mod
 
 const PARTS = { switch: Switch, filemenu: FileMenu, viewer: Viewer, bar: Bar, strip: Strip, project: Project, editor: EditorArea, termbar: TermBar, status: Status, menu: Menu, goto: GoTo,
-  commit: Commit, merge: Merge, picker: Picker, prompt: Prompt, confirm: Confirm };
+  commit: Commit, merge: Merge, picker: Picker, "branch-compare": BranchCompare, prompt: Prompt, confirm: Confirm };
 
 export default class PyCharm extends View {
   init(_props, cx) {

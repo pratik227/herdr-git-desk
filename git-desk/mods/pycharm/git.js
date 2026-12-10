@@ -192,7 +192,7 @@ export class Picker {
     });
   }
 
-  async load({ kind, project: p, path, sha, ref }) {
+  async load({ kind, project: p, path, sha }) {
     const out = async (args) => {
       const r = await git(p.root, p.on, args);
       if (r.code !== 0) throw new Error(r.stderr.trim() || `git ${args[0]} failed`);
@@ -212,28 +212,6 @@ export class Picker {
       return [...seen].map(([name, url]) => ({ value: name, label: name, hint: url, url }));
     }
     if (kind === "conflicts") return (await out(["diff", "--name-only", "--diff-filter=U"])).map((f) => ({ value: f, label: f, code: "U", hint: "both modified" }));
-    if (kind === "branch-files") {
-      // git diff <ref> compares the branch with the working tree: A = only here, D = only on the branch, M = both, different.
-      // Untracked files aren't in that diff, so they're listed from ls-files as new.
-      const where = path || ".";
-      const z = async (args) => {
-        const r = await git(p.root, p.on, args);
-        if (r.code !== 0) throw new Error(r.stderr.trim() || `git ${args[0]} failed`);
-        return r.stdout.split("\0").filter(Boolean);
-      };
-      const [diff, fresh] = await Promise.all([
-        z(["--no-optional-locks", "diff", "--no-renames", "--name-status", "-z", ref, "--", where]),
-        z(["--no-optional-locks", "ls-files", "--others", "--exclude-standard", "-z", "--", where]),
-      ]);
-      const hints = { A: "added: not on the branch", D: `deleted: only on ${ref}`, M: "modified", T: "type changed" };
-      const items = [];
-      for (let i = 0; i + 1 < diff.length; i += 2) {
-        const code = diff[i][0], f = diff[i + 1];
-        items.push({ value: f, label: f, code, hint: hints[code] ?? code });
-      }
-      for (const f of fresh) items.push({ value: f, label: f, code: "A", untracked: true, hint: "new: untracked" });
-      return items.sort((a, b) => a.value.localeCompare(b.value));
-    }
     if (kind === "commit-files") return (await out(["show", "--no-renames", "--name-status", "--format=", sha]))
       .map((l) => { const [code, f] = l.split("\t"); return { value: f, label: f, code: code[0], hint: code }; });
     return [];
@@ -253,10 +231,7 @@ export class Picker {
       case "compare": action = { type: "open", project: p, path: spec.path, kind: "diff", extra: { base: item.value } }; break;
       case "merge": action = { type: "term", project: p, name: "Merge", argv: ["git", "merge", item.value] }; break;
       case "rebase": action = { type: "term", project: p, name: "Rebase", argv: ["git", "rebase", item.value] }; break;
-      case "compare-dir": action = picker({ kind: "branch-files", purpose: "branch-files", project: p, path: spec.path, ref: item.value,
-        title: `${spec.path ? `${spec.path}/` : p.name} vs ${item.value}` }); break;
-      case "branch-files": action = item.untracked ? { type: "open", project: p, path: item.value, kind: "file" }
-        : { type: "open", project: p, path: item.value, kind: "diff", extra: { base: spec.ref } }; break;
+      case "compare-dir": action = branchCompare(p, spec.path, item.value); break;
       case "resolve": action = mergeDialog(p, item.value); break;
       case "commit-files": action = { type: "open", project: p, path: item.value, kind: "diff", extra: { base: `${spec.sha}^`, head: spec.sha } }; break;
       case "branches": action = { type: "menu", width: 300, items: [
@@ -312,12 +287,176 @@ export class Picker {
           .bg(i === view.at ? t.selected : t.popover).hover((s) => s.bg(i === view.at ? t.selected : t.hover))
           .on_click((_e, cx) => this.choose(view, it, cx))
           .child(svg(I(spec.kind === "branches" ? (it.current ? "check" : "git-branch") : spec.kind === "stashes" ? "archive" : spec.kind === "remotes" ? "push"
-            : spec.kind === "branch-files" ? "file-code" : "git-commit"))
+            : "git-commit"))
             .size(14).flex_none().text_color(it.current ? t.accent : t.muted))
           .child(div().flex_none().max_w(340).truncate().text_color(it.code ? vcsColor(it.code === "D" ? "D" : it.code === "A" ? "A" : "M", t) : t.foreground).child(it.label))
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(it.hint ?? ""))))
         .when(!view.items, (el) => el.child(div().p(8).text_color(t.dim).child("Loading…")))
-        .when(Boolean(view.items) && !list.length, (el) => el.child(div().p(8).text_color(t.dim).child(view.error ?? (spec.kind === "branch-files" ? `No differences from ${spec.ref}` : "Nothing here")))));
+        .when(Boolean(view.items) && !list.length, (el) => el.child(div().p(8).text_color(t.dim).child(view.error ?? "Nothing here"))));
+  }
+}
+
+// ---- Compare a folder with a branch: files on the left, the selected file's diff on the right ----
+
+export const branchCompare = (p, path, ref) => ({ type: "dialog", part: "branch-compare", width: 0.9, height: 0.88, props: { project: p, path, ref } });
+
+// Every file under `path` that differs between `ref` and the working tree.
+// git diff <ref> gives A = only here, D = only on the branch, M = in both but different; untracked files come from ls-files.
+export async function branchFiles(p, path, ref) {
+  const where = path || ".";
+  const z = async (args) => {
+    const r = await git(p.root, p.on, args);
+    if (r.code !== 0) throw new Error(r.stderr.trim() || `git ${args[1]} failed`);
+    return r.stdout.split("\0").filter(Boolean);
+  };
+  const [diff, fresh] = await Promise.all([
+    z(["--no-optional-locks", "diff", "--no-renames", "--name-status", "-z", ref, "--", where]),
+    z(["--no-optional-locks", "ls-files", "--others", "--exclude-standard", "-z", "--", where]),
+  ]);
+  const hints = { A: "added: not on the branch", D: `deleted: only on ${ref}`, M: "modified", T: "type changed" };
+  const items = [];
+  for (let i = 0; i + 1 < diff.length; i += 2) items.push({ path: diff[i + 1], code: diff[i][0], hint: hints[diff[i][0]] ?? diff[i] });
+  for (const f of fresh) items.push({ path: f, code: "?", untracked: true, hint: "new: untracked" });
+  return items.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+export class BranchCompare {
+  init(view, cx) {
+    view.files = null; view.selected = null; view.diff = null; view.query = "";
+    view.list = VirtualListScrollHandle.new();
+    view.input = InputState.new({ placeholder: "Filter files…" });
+    view.input.on("change", (_e, cx) => { view.query = view.input.value(); cx.notify(); });
+    view.handle = cx.focus_handle();
+    cx.timer.after(200, () => view.input.focus());
+    this.load(view, cx);
+  }
+
+  load(view, cx) {
+    const { project: p, path, ref } = props();
+    cx.spawn(async (cx) => {
+      try {
+        view.files = await branchFiles(p, path, ref); view.error = null;
+        const keep = view.files.find((f) => f.path === view.selected) ?? view.files[0];
+        if (keep) this.select(view, keep, cx);
+      } catch (e) { view.error = String(e?.message ?? e); view.files = []; }
+      cx.notify();
+    });
+  }
+
+  shown(view) {
+    const q = view.query.trim().toLowerCase(), files = view.files ?? [];
+    return q ? files.filter((f) => f.path.toLowerCase().includes(q)) : files;
+  }
+
+  select(view, f, cx) {
+    const { project: p, ref } = props();
+    view.selected = f.path; view.diff = { loading: true };
+    cx.spawn(async (cx) => {
+      let d;
+      try {
+        if (f.untracked) {
+          const text = await readTextFile(join(p.root, f.path), { on: p.on });
+          d = text === null || text.includes("\0") ? { note: "Binary or unreadable file." } : addedRows(text);
+        } else {
+          // Whole file as context, like the Compare window: the changes sit among the code around them.
+          const r = await git(p.root, p.on, ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-U99999", ref, "--", f.path]);
+          d = r.code !== 0 ? { note: r.stderr.trim() || "git diff failed" } : /^Binary files/m.test(r.stdout) ? { note: "Binary file: no text to compare." } : sideBySide(r.stdout);
+          if (!d.rows?.length && !d.note) d = { note: "No text changes (only the mode or line endings differ)." };
+        }
+      } catch (e) { d = { note: /UTF-8|utf-8/.test(String(e)) ? "Binary file: no text preview." : String(e?.message ?? e) }; }
+      if (view.selected !== f.path) return;
+      view.diff = d; d.at = 0;
+      if (d.blocks?.length) view.list.scroll_to_item(d.blocks[0], "center"); else view.list.scroll_to_item(0);
+      cx.notify();
+    });
+    cx.notify();
+  }
+
+  // Next/previous change inside the selected file.
+  jump(view, step, cx) {
+    const d = view.diff;
+    if (!d?.blocks?.length) return;
+    d.at = Math.max(0, Math.min(d.blocks.length - 1, (d.at ?? 0) + step));
+    view.list.scroll_to_item(d.blocks[d.at], "center");
+    cx.notify();
+  }
+
+  render(view, cx) {
+    const t = theme(), { project: p, path, ref } = props(), list = this.shown(view);
+    const sel = (view.files ?? []).find((f) => f.path === view.selected);
+    const count = (c) => (view.files ?? []).filter((f) => f.code === c).length;
+    const move = (step, cx) => {
+      if (!list.length) return;
+      const i = list.findIndex((f) => f.path === view.selected);
+      const next = list[Math.max(0, Math.min(list.length - 1, (i < 0 ? -step : i) + step))];
+      if (next) this.select(view, next, cx);
+    };
+    const tb = (id, tip, icon, onClick, disabled = false) => div().id(id).tooltip(tip).size(24).flex().items_center().justify_center().rounded(4)
+      .text_color(disabled ? t.dim : t.muted).when(!disabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => onClick(cx)))
+      .child(svg(I(icon)).size(14));
+    const badges = [["M", "modified"], ["A", "added"], ["D", "deleted"], ["?", "untracked"]].filter(([c]) => count(c) > 0)
+      .map(([c, label]) => div().text_size(12).text_color(vcsColor(c, t)).child(`${count(c)} ${label}`));
+    const row = (f) => {
+      const on = f.path === view.selected, slash = f.path.lastIndexOf("/"), rel = path && f.path.startsWith(path + "/") ? f.path.slice(path.length + 1) : f.path;
+      const dirPart = rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "";
+      return h_flex().id(`bc-${f.path}`).h(26).flex_none().px(8).gap(7).items_center().cursor_pointer().rounded(3)
+        .bg(on ? t.selected : t.background).hover((s) => s.bg(on ? t.selected : t.hover))
+        .on_click((_e, cx) => this.select(view, f, cx))
+        .child(div().w(14).flex_none().text_size(11).font_semibold().text_color(vcsColor(f.code, t)).child(f.code === "?" ? "U" : f.code))
+        .child(div().flex_none().max_w(220).truncate().text_color(vcsColor(f.code, t)).when(f.code === "D", (el) => el.line_through()).child(f.path.slice(slash + 1)))
+        .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(dirPart));
+    };
+    const d = view.diff, blocks = d?.blocks?.length ?? 0;
+    return v_flex().id("branch-compare").size_full().bg(t.popover).text_size(13).text_color(t.foreground).track_focus(view.handle)
+      .on_key_down((e, cx) => {
+        if (e.key === "down") move(1, cx);
+        else if (e.key === "up") move(-1, cx);
+        else if (e.keystroke === "f7") this.jump(view, 1, cx);
+        else if (e.keystroke === "shift-f7") this.jump(view, -1, cx);
+        else if (e.key === "escape") close();
+        else return;
+        cx.stop_propagation();
+      })
+      // header
+      .child(h_flex().h(40).flex_none().px(16).gap(10).items_center().border_b(1).border_color(t.border)
+        .child(svg(I("git-compare")).size(15).text_color(t.accent))
+        .child(div().text_size(14).font_semibold().child(`Compare ${path ? `${path}/` : p.name} with ${ref}`))
+        .child(div().flex_1())
+        .child(h_flex().gap(10).items_center().children(badges))
+        .child(tb("bc-refresh", "Refresh", "rotate-cw", (cx) => this.load(view, cx))))
+      .child(h_flex().flex_1().min_h(0)
+        // left: the changed files
+        .child(v_flex().w(360).flex_none().h_full().p(10).gap(8).border_r(1).border_color(t.border)
+          .child(h_flex().h(30).flex_none().px(8).gap(8).items_center().rounded(4).border_1().border_color(t.input).bg(t.background)
+            .child(svg(I("search")).size(13).text_color(t.dim)).child(Input.new(view.input).flex_1().h_full().text_size(13).text_color(t.foreground)))
+          .child(v_flex().id("bc-files").flex_1().min_h(0).overflow_y_scrollbar().rounded(4).border_1().border_color(t.border).bg(t.background).p(3)
+            .children(list.slice(0, 2000).map(row))
+            .when(!view.files, (el) => el.child(div().p(10).text_color(t.dim).child("Comparing…")))
+            .when(Boolean(view.files) && !list.length, (el) => el.child(div().p(10).text_color(t.dim)
+              .child(view.error ?? (view.files.length ? "No file matches the filter." : `No differences from ${ref}.`)))))
+          .child(div().text_size(12).text_color(t.dim).child(view.files ? `${list.length} of ${view.files.length} file${view.files.length === 1 ? "" : "s"} · ↑↓ to move` : "")))
+        // right: the selected file's diff
+        .child(v_flex().flex_1().min_w(0).h_full()
+          .child(h_flex().h(32).flex_none().px(12).gap(8).items_center().border_b(1).border_color(t.border)
+            .child(div().flex_1().min_w(0).truncate().text_color(sel ? vcsColor(sel.code, t) : t.dim).child(sel ? sel.path : "Select a file"))
+            .when(Boolean(sel), (el) => el.child(div().text_size(12).text_color(t.dim).child(sel.hint)))
+            .child(div().text_size(12).text_color(t.dim).child(blocks ? `${(d.at ?? 0) + 1} / ${blocks} change${blocks === 1 ? "" : "s"}` : ""))
+            .child(tb("bc-prev", "Previous change (⇧F7)", "arrow-up", (cx) => this.jump(view, -1, cx), !blocks))
+            .child(tb("bc-next", "Next change (F7)", "arrow-down", (cx) => this.jump(view, 1, cx), !blocks))
+            .child(tb("bc-open", "Open in a tab", "maximize", () => {
+              if (!sel) return;
+              close();
+              doAction(sel.untracked ? { type: "open", project: p, path: sel.path, kind: "file" } : { type: "open", project: p, path: sel.path, kind: "diff", extra: { base: ref } });
+            }, !sel)))
+          .child(h_flex().h(24).flex_none().text_size(12).text_color(t.muted).border_b(1).border_color(t.border).bg(t.chrome)
+            .child(h_flex().flex_1().px(12).gap(6).items_center().child(svg(I("git-branch")).size(11)).child(ref))
+            .child(div().w(30).flex_none())
+            .child(h_flex().flex_1().px(12).gap(6).items_center().child(svg(I("file-code")).size(11)).child("Local")))
+          .child(d?.rows ? diffList("bc-diff", d.rows, view.list, t, { path: view.selected, current: d.blocks?.[d.at ?? 0] })
+            : div().flex_1().p(14).text_color(t.dim).child(d?.loading ? "Loading diff…" : d?.note ?? (view.files?.length ? "Select a file to see what changed." : "")))))
+      .child(h_flex().h(48).flex_none().px(14).gap(8).items_center().border_t(1).border_color(t.border)
+        .child(div().flex_1().min_w(0).text_size(12).text_color(t.dim).child("Left: the file on the branch. Right: your working copy. F7 / ⇧F7 jump between changes."))
+        .child(button(t, "bc-close", "Close", () => close())));
   }
 }
 

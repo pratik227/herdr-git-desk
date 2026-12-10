@@ -30,8 +30,9 @@ conflict resolver.
 
 ![Right-click Git menu](docs/right-click-menu.png)
 - **Compare with HEAD**, **Compare with Branch…**, **Compare with Revision…**
-- **Compare with Branch…** on a **folder** (or the project root): pick a branch, get every file under that folder
-  that differs from it (added, modified, deleted, or new and untracked); click one to open its diff
+- **Compare with Branch…** on a **folder** (or the project root): pick a branch and a compare window opens. On the
+  left is every file under that folder that differs from the branch (added, modified, deleted, or new and untracked).
+  Click a file (or use ↑↓) and its side-by-side diff shows on the right; F7 / ⇧F7 jump between changes
 - **Annotate with Git Blame** (author and date beside each line; click to open that commit)
 - **Show History** (the file's commits; click one for its diff)
 - **Rollback…**: edits go back to the last commit. Files you only `git add`-ed are unstaged and **kept on disk**,
