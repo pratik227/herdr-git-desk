@@ -85,7 +85,11 @@ Left to right, it is the shipped `main` layout (Herdr 0.1.21):
   - Annotate with Git Blame, Show History, Rollback… (changed files only)
   - **Git ▸** (the full Git menu)
   - Open in Terminal, Copy Path, Copy Relative Path, Reveal in Finder, Open in PyCharm App
-- **Right-click a folder in Files:** Resolve Conflicts… (N), Commit…, Show History, Git ▸.
+- **Right-click a folder in Files:** Resolve Conflicts… (N), Commit…, Compare with Branch…, Show History, Git ▸.
+  Compare with Branch… on a folder picks a branch, then lists every file under the folder that differs from it:
+  added (not on the branch), modified, deleted (only on the branch), and new untracked files. Clicking a file opens
+  its diff against that branch (an untracked file opens as a file). The Git ▸ menu offers the same for folders and
+  for the whole project.
 - **Right-click a file in Changes:**
   - Resolve Conflicts…, Show Diff, Show Diff in a New Tab, Show Diff Full Screen
   - Refresh, ✓ Show Unversioned Files, Add to VCS (unversioned only), Commit File…

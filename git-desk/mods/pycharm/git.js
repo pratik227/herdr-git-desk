@@ -22,6 +22,7 @@ export function gitItems(ctx) {
     it("Show Diff", { type: "open", project: p, path, kind: "diff" }, { icon: "git-compare" }),
     it("Compare with Revision…", picker({ kind: "revisions", purpose: "compare", project: p, path, title: `Compare ${base(path)} with Revision` })),
     it("Compare with Branch…", picker({ kind: "branches", purpose: "compare", project: p, path, title: `Compare ${base(path)} with Branch` })));
+  else items.push(it("Compare with Branch…", compareDirWithBranch(p, path ?? ""), { icon: "git-compare" }));
   items.push(it(path ? "Show History" : "Show Project History", { type: "open", project: p, path: path ?? "", kind: "history" }, { icon: "clock" }));
   if (file && ctx.lines) items.push(it("Show History for Selection",
     { type: "term", project: p, name: "History", argv: ["git", "log", "-L", `${ctx.lines[0]},${ctx.lines[1]}:${path}`] }));
@@ -53,6 +54,10 @@ export function gitItems(ctx) {
   return items;
 }
 export const gitMenu = (ctx) => menu(gitItems(ctx), 290);
+
+// A folder (or the whole project, path "") against a branch: pick the branch, then a list of every file that differs.
+export const compareDirWithBranch = (p, path) => picker({ kind: "branches", purpose: "compare-dir", project: p, path,
+  title: `Compare ${path ? `${base(path)}/` : p.name} with Branch` });
 
 const newBranch = (p, from) => prompt({ kind: "new-branch", project: p, from, title: from ? `New Branch from ${from}` : "Create New Branch",
   fields: [{ key: "name", label: "New branch name" }], checks: [{ key: "checkout", label: "Checkout branch", value: true }], height: 270 });
@@ -187,7 +192,7 @@ export class Picker {
     });
   }
 
-  async load({ kind, project: p, path, sha }) {
+  async load({ kind, project: p, path, sha, ref }) {
     const out = async (args) => {
       const r = await git(p.root, p.on, args);
       if (r.code !== 0) throw new Error(r.stderr.trim() || `git ${args[0]} failed`);
@@ -207,6 +212,28 @@ export class Picker {
       return [...seen].map(([name, url]) => ({ value: name, label: name, hint: url, url }));
     }
     if (kind === "conflicts") return (await out(["diff", "--name-only", "--diff-filter=U"])).map((f) => ({ value: f, label: f, code: "U", hint: "both modified" }));
+    if (kind === "branch-files") {
+      // git diff <ref> compares the branch with the working tree: A = only here, D = only on the branch, M = both, different.
+      // Untracked files aren't in that diff, so they're listed from ls-files as new.
+      const where = path || ".";
+      const z = async (args) => {
+        const r = await git(p.root, p.on, args);
+        if (r.code !== 0) throw new Error(r.stderr.trim() || `git ${args[0]} failed`);
+        return r.stdout.split("\0").filter(Boolean);
+      };
+      const [diff, fresh] = await Promise.all([
+        z(["--no-optional-locks", "diff", "--no-renames", "--name-status", "-z", ref, "--", where]),
+        z(["--no-optional-locks", "ls-files", "--others", "--exclude-standard", "-z", "--", where]),
+      ]);
+      const hints = { A: "added: not on the branch", D: `deleted: only on ${ref}`, M: "modified", T: "type changed" };
+      const items = [];
+      for (let i = 0; i + 1 < diff.length; i += 2) {
+        const code = diff[i][0], f = diff[i + 1];
+        items.push({ value: f, label: f, code, hint: hints[code] ?? code });
+      }
+      for (const f of fresh) items.push({ value: f, label: f, code: "A", untracked: true, hint: "new: untracked" });
+      return items.sort((a, b) => a.value.localeCompare(b.value));
+    }
     if (kind === "commit-files") return (await out(["show", "--no-renames", "--name-status", "--format=", sha]))
       .map((l) => { const [code, f] = l.split("\t"); return { value: f, label: f, code: code[0], hint: code }; });
     return [];
@@ -226,6 +253,10 @@ export class Picker {
       case "compare": action = { type: "open", project: p, path: spec.path, kind: "diff", extra: { base: item.value } }; break;
       case "merge": action = { type: "term", project: p, name: "Merge", argv: ["git", "merge", item.value] }; break;
       case "rebase": action = { type: "term", project: p, name: "Rebase", argv: ["git", "rebase", item.value] }; break;
+      case "compare-dir": action = picker({ kind: "branch-files", purpose: "branch-files", project: p, path: spec.path, ref: item.value,
+        title: `${spec.path ? `${spec.path}/` : p.name} vs ${item.value}` }); break;
+      case "branch-files": action = item.untracked ? { type: "open", project: p, path: item.value, kind: "file" }
+        : { type: "open", project: p, path: item.value, kind: "diff", extra: { base: spec.ref } }; break;
       case "resolve": action = mergeDialog(p, item.value); break;
       case "commit-files": action = { type: "open", project: p, path: item.value, kind: "diff", extra: { base: `${spec.sha}^`, head: spec.sha } }; break;
       case "branches": action = { type: "menu", width: 300, items: [
@@ -280,12 +311,13 @@ export class Picker {
         h_flex().id(`pk-${i}`).h(28).flex_none().px(8).gap(8).items_center().rounded(4).cursor_pointer()
           .bg(i === view.at ? t.selected : t.popover).hover((s) => s.bg(i === view.at ? t.selected : t.hover))
           .on_click((_e, cx) => this.choose(view, it, cx))
-          .child(svg(I(spec.kind === "branches" ? (it.current ? "check" : "git-branch") : spec.kind === "stashes" ? "archive" : spec.kind === "remotes" ? "push" : "git-commit"))
+          .child(svg(I(spec.kind === "branches" ? (it.current ? "check" : "git-branch") : spec.kind === "stashes" ? "archive" : spec.kind === "remotes" ? "push"
+            : spec.kind === "branch-files" ? "file-code" : "git-commit"))
             .size(14).flex_none().text_color(it.current ? t.accent : t.muted))
           .child(div().flex_none().max_w(340).truncate().text_color(it.code ? vcsColor(it.code === "D" ? "D" : it.code === "A" ? "A" : "M", t) : t.foreground).child(it.label))
           .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.dim).child(it.hint ?? ""))))
         .when(!view.items, (el) => el.child(div().p(8).text_color(t.dim).child("Loading…")))
-        .when(Boolean(view.items) && !list.length, (el) => el.child(div().p(8).text_color(t.dim).child(view.error ?? "Nothing here"))));
+        .when(Boolean(view.items) && !list.length, (el) => el.child(div().p(8).text_color(t.dim).child(view.error ?? (spec.kind === "branch-files" ? `No differences from ${spec.ref}` : "Nothing here")))));
   }
 }
 

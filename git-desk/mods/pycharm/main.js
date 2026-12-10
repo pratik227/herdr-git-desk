@@ -6,7 +6,7 @@ import { spaces, panes, agents, exec, readTextFile, writeTextFile, notify, watch
 import { I, join, base, find, shown, leftTool, toggleTerminal, toggleMaximize, terminalView, setView, toggleView, activeSpace, projectOf,
   gitMarks, refreshGit, markOf, vcsColor, fileColor, languageOf, LANG_NAME, syntax, listDir, kindOf, tabKey, editorOf, setEditor,
   openTab, openFile, closeTabs, toggleDiff, sideBySide, diffList, applyHunk, menu, goTo, dark, doAction, confirm, commitDialog, git } from "./lib.js";
-import { gitItems, gitMenu, Commit, Picker, Prompt, Confirm, Merge, mergeDialog, loadBlame, loadHistory, openCommit } from "./git.js";
+import { gitItems, gitMenu, compareDirWithBranch, Commit, Picker, Prompt, Confirm, Merge, mergeDialog, loadBlame, loadHistory, openCommit } from "./git.js";
 
 const stop = (_e, cx) => cx.stop_propagation();
 
@@ -986,6 +986,7 @@ class FileMenu {
         if (unmerged.length) items.push({ label: `Resolve Conflicts… (${unmerged.length})`, icon: "git-merge",
           act: unmerged.length === 1 ? mergeDialog(project, unmerged[0]) : { type: "dialog", part: "picker", width: 620, height: 460, props: { kind: "conflicts", purpose: "resolve", project, title: "Files with Conflicts" } } });
         items.push({ label: "Commit…", icon: "check", act: commitDialog(project, null) },
+          { label: "Compare with Branch…", icon: "git-compare", act: compareDirWithBranch(project, rel) },
           { label: "Show History", icon: "clock", act: { type: "open", project, path: rel, kind: "history" } }, { sep: true });
       }
       if (project && rel !== null) items.push({ label: "Git", icon: "git-branch", act: { type: "menu", width: 290, items: gitItems({ project, path: rel || null, dir: ctx.dir }) } }, { sep: true });
