@@ -124,7 +124,8 @@ Left to right, it is the shipped `main` layout (Herdr 0.1.21):
     self/this, builtins and keyword arguments, for Python, JS/TS, shell, SQL, CSS and HTML
   - commit with `git add -- <checked unversioned>` then `git commit -m <msg> -- <checked>`
   - commands `changes-ide.refresh`, `unversioned`, `menu[:<path>]`, `pick:<path>`, `mode:unified|split`,
-    `popout:<path>`, `fullscreen:<path>`, `check:<json>`, `uncheck:<json>`
+    `popout:<path>[@<ref>]`, `fullscreen:<path>[@<ref>]` (compare against HEAD or a branch, tag or commit),
+    `resolve:<path>` (the Merge window), `commit` (the Commit dialog), `check:<json>`, `uncheck:<json>`
 - **`mods/pycharm`:** never placed in the layout (`place: none`), only opened as overlays. `props.part` picks the
   view: `filemenu`, `menu`, `viewer`, `commit`, `merge`, `picker`, `prompt`, `confirm`.
   - `lib.js` holds the actions as plain data (`{type: "git" | "rollback" | "term" | "dialog" | "open" | "popout" |

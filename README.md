@@ -27,6 +27,8 @@ conflict resolver.
   Files.
 
 ### Right-click Git menu (Files and Changes)
+
+![Right-click Git menu](docs/right-click-menu.png)
 - **Compare with HEAD**, **Compare with Branch…**, **Compare with Revision…**
 - **Annotate with Git Blame** (author and date beside each line; click to open that commit)
 - **Show History** (the file's commits; click one for its diff)
@@ -41,6 +43,8 @@ conflict resolver.
 - On groups and folders: Rollback, Commit, Add to VCS or Delete everything inside; Check All / Uncheck All.
 
 ### Compare window
+
+![Compare with Branch: serializer.py against origin/stable](docs/compare-with-branch.png)
 - Opens as a **pop-up** (90% of the window) or **full screen**.
 - Two columns with line numbers and syntax colours; changes highlighted, **↑ ↓** jump between them, and a count of
   differences.
@@ -48,6 +52,8 @@ conflict resolver.
   **Accept All Left** takes every change (asks first), and **Undo** reverts the last one.
 
 ### Resolve merge conflicts
+
+![Merge Revisions: three-column conflict resolver](docs/resolve-conflicts.png)
 - **Merge Revisions** window with three columns: **Your version | Result | Changes from \<branch\>**.
 - Per conflict: `≫` / `≪` take a side (both: left then right), `✕` drops it. Or **Accept for all: Left / Both /
   Right**.
@@ -58,6 +64,8 @@ conflict resolver.
   dialog.
 
 ### Commit dialog
+
+![Commit Changes dialog](docs/commit-dialog.png)
 - The grouped tree with checkboxes (Unversioned Files starts collapsed), the branch and a "N modified" line.
 - Commit message, Author, **Amend commit**, **Sign-off commit**, **Run Git hooks** (untick to skip).
 - A diff preview of the selected file, then **Commit**, or **Commit and Push…**. ⌘Enter commits.
@@ -73,6 +81,7 @@ conflict resolver.
 - `git-desk/layouts/git-desk.json`: the layout
 - `git-desk/mods/`: its three mods (`files-ide`, `changes-ide`, `pycharm`)
 - `git-desk/keys.json`: the keys it expects
+- `docs/`: the screenshots in this README (not part of the layout)
 
 ## Install
 

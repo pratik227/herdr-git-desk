@@ -117,7 +117,9 @@ export default class Changes extends View {
         else if (what === "unversioned") { this.showFresh = !this.showFresh; localStorage.setItem("showUnversioned", String(this.showFresh)); }
         else if (what === "menu") { const f = this.files.find((x) => x.path === arg); if (f) this.menuFor(f); else this.panelMenu(); }
         else if (what === "pick" && arg) this.pick(arg, cx);
-        else if ((what === "popout" || what === "fullscreen") && arg) this.popout(arg, what === "fullscreen");
+        else if ((what === "popout" || what === "fullscreen") && arg) { const at = arg.lastIndexOf("@"); at > 0 ? this.popout(arg.slice(0, at), what === "fullscreen", arg.slice(at + 1)) : this.popout(arg, what === "fullscreen"); }
+        else if (what === "resolve" && arg && this.root) openOverlay({ mod: "pycharm", kind: "dialog", modal: true, width: 0.94, height: 0.9, props: { part: "merge", project: this.project(), path: arg } });
+        else if (what === "commit" && this.root) openOverlay({ mod: "pycharm", kind: "dialog", modal: true, width: 0.82, height: 0.88, props: { part: "commit", project: this.project() } });
         else if (what === "mode") { this.setMode(arg === "split" ? "split" : "unified"); cx.notify(); }
         else if (what === "check" || what === "uncheck") { try { for (const path of JSON.parse(arg)) what === "check" ? this.checked.add(path) : this.checked.delete(path); } catch {} }
         cx.notify();
@@ -524,10 +526,11 @@ export default class Changes extends View {
 
   gutter(size) { return Math.ceil(this.gutterChars * charWidth(size)) + 2; }
 
-  popout(path, full = false) {
+  // A comparison in the pycharm viewer: against HEAD, or against `base` (a branch, tag or commit) when given.
+  popout(path, full = false, base) {
     if (!this.root || !path) return;
     openOverlay({ mod: "pycharm", kind: "dialog", width: full ? 1 : 0.9, height: full ? 1 : 0.88,
-      props: { part: "viewer", full, tab: { root: this.root, path, kind: "diff", ...(this.on ? { on: this.on } : {}) } } });
+      props: { part: "viewer", full, tab: { root: this.root, path, kind: "diff", ...(base ? { base } : {}), ...(this.on ? { on: this.on } : {}) } } });
   }
 
   setMode(mode) { this.diffMode = mode; localStorage.setItem("diffMode", mode); }
