@@ -1,0 +1,4 @@
+{
+  "mod:pycharm": { "cmd-w": "pycharm.close", "cmd-s": "pycharm.save" },
+  "mod:files-ide": { "cmd-s": "files-ide.save" }
+}
