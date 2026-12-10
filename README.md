@@ -7,6 +7,68 @@ conflict resolver.
 
 ![Git Desk](git-desk/preview.png)
 
+## Features
+
+### Files panel
+- A project tree with **file-type icons** in colour (Python, HTML/XML, JS/TS, Vue, CSS, JSON, YAML/TOML, Markdown,
+  images, shell, databases, git files).
+- **Names coloured by git status:** modified blue, added green, unversioned red, ignored olive (`venv`,
+  `__pycache__` …), deleted struck through, conflicts marked.
+- Files open read-only with syntax colours. **Edit → Save (⌘S)** to change them; it won't overwrite a file that
+  changed on disk meanwhile (an agent's edit, for example).
+- **⤢** opens a file in a large pop-up.
+
+### Changes panel
+- Changes grouped into **Merge Conflicts**, **Changes** and **Unversioned Files**, as a folder tree with counts.
+- **Checkboxes** on groups, folders and files. **Commit (N)** commits only what's checked, adding checked
+  unversioned files first.
+- A **diff with syntax colours**, switchable between **Unified** and **Side-by-side** (remembered).
+- Header buttons: Refresh, **Rollback All**, and a ⋯ menu with Commit, Rollback All, Stash and Show Unversioned
+  Files.
+
+### Right-click Git menu (Files and Changes)
+- **Compare with HEAD**, **Compare with Branch…**, **Compare with Revision…**
+- **Annotate with Git Blame** (author and date beside each line; click to open that commit)
+- **Show History** (the file's commits; click one for its diff)
+- **Rollback…**: edits go back to the last commit. Files you only `git add`-ed are unstaged and **kept on disk**,
+  not deleted.
+- **Add to VCS**, **Delete**, **Commit File…**, **Jump to Source**, Show Diff (pop-up, new tab or full screen),
+  Copy Path, Copy Relative Path, Reveal in Finder, Open in Terminal, Open in PyCharm App
+- **Git ▸**, the full menu: Commit File…, Push…, Pull…, Fetch, Merge…, Rebase…, Branches… (checkout, delete),
+  New Branch…, New Tag…, Reset HEAD… (soft, mixed, hard, keep), Stash Changes…, Unstash Changes… (apply, pop, drop),
+  Manage Remotes…, Clone…, Show Current Revision, Show History for Selection. Push, Pull, Fetch, Merge and Rebase run in a terminal tab so you see the
+  output. Anything destructive asks first.
+- On groups and folders: Rollback, Commit, Add to VCS or Delete everything inside; Check All / Uncheck All.
+
+### Compare window
+- Opens as a **pop-up** (90% of the window) or **full screen**.
+- Two columns with line numbers and syntax colours; changes highlighted, **↑ ↓** jump between them, and a count of
+  differences.
+- **`≫` takes a change**: click the arrow beside a change to copy the left side into your working file.
+  **Accept All Left** takes every change (asks first), and **Undo** reverts the last one.
+
+### Resolve merge conflicts
+- **Merge Revisions** window with three columns: **Your version | Result | Changes from \<branch\>**.
+- Per conflict: `≫` / `≪` take a side (both: left then right), `✕` drops it. Or **Accept for all: Left / Both /
+  Right**.
+- **Edit Result by Hand** for a plain editor; unchanged stretches fold away.
+- **Apply** saves the file and marks it resolved (`git add`). If conflict markers remain it warns you and doesn't
+  mark it.
+- Open it from the **Merge Conflicts** group, **Resolve Conflicts…** in any menu, or the red banner in the Commit
+  dialog.
+
+### Commit dialog
+- The grouped tree with checkboxes (Unversioned Files starts collapsed), the branch and a "N modified" line.
+- Commit message, Author, **Amend commit**, **Sign-off commit**, **Run Git hooks** (untick to skip).
+- A diff preview of the selected file, then **Commit**, or **Commit and Push…**. ⌘Enter commits.
+
+### Everywhere
+- Tooltips on every icon button.
+- Diff colours follow JetBrains' Darcula (dark) and IntelliJ Light (light) palettes.
+- Everything follows the focused pane's folder and refreshes as files change.
+
+## What's in the repo
+
 - `git-desk/RECIPE.md`: what it does, and the brief to build it from scratch
 - `git-desk/layouts/git-desk.json`: the layout
 - `git-desk/mods/`: its three mods (`files-ide`, `changes-ide`, `pycharm`)
