@@ -53,7 +53,7 @@ conflict resolver.
 
 ### Resolve merge conflicts
 
-![Merge Revisions: three-column conflict resolver](docs/resolve-conflicts.png)
+![Merge Revisions: three-column conflict resolver](docs/resolve-conflicts-v2.png)
 - **Merge Revisions** window with three columns: **Your version | Result | Changes from \<branch\>**.
 - Per conflict: `≫` / `≪` take a side (both: left then right), `✕` drops it. Or **Accept for all: Left / Both /
   Right**.
@@ -65,7 +65,7 @@ conflict resolver.
 
 ### Commit dialog
 
-![Commit Changes dialog](docs/commit-dialog.png)
+![Commit Changes dialog](docs/commit-dialog-v2.png)
 - The grouped tree with checkboxes (Unversioned Files starts collapsed), the branch and a "N modified" line.
 - Commit message, Author, **Amend commit**, **Sign-off commit**, **Run Git hooks** (untick to skip).
 - A diff preview of the selected file, then **Commit**, or **Commit and Push…**. ⌘Enter commits.
