@@ -61,10 +61,13 @@ const newBranch = (p, from) => prompt({ kind: "new-branch", project: p, from, ti
 
 const stop = (_e, cx) => cx.stop_propagation();
 function button(t, id, label, onClick, { primary = false, danger = false, disabled = false } = {}) {
+  // Primary buttons in JetBrains' blue with white text: the theme's `solid` can be near-white, which hid the label.
+  const fill = danger ? "#C75450" : "#3574F0", hover = danger ? "#D45F5B" : "#4A85F5";
   return div().id(id).h(28).px(14).flex().items_center().rounded(5).text_size(13).flex_none()
-    .bg(disabled ? t.raised : primary ? (danger ? "#C75450" : t.solid) : t.raised).text_color(disabled ? t.dim : primary ? "#ffffff" : t.foreground)
-    .border_1().border_color(primary && !disabled ? (danger ? "#C75450" : t.accent) : t.input)
-    .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.bg(primary ? (danger ? "#D45F5B" : t.accent) : t.hover)))
+    .bg(primary ? (disabled ? fill + "66" : fill) : t.raised).text_color(primary ? (disabled ? "#FFFFFFAA" : "#FFFFFF") : disabled ? t.dim : t.foreground)
+    .when(primary && !disabled, (el) => el.font_semibold())
+    .border_1().border_color(primary ? (disabled ? fill + "00" : fill) : t.input)
+    .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.bg(primary ? hover : t.hover)))
     .on_mouse_down("left", stop).on_click((_e, cx) => { if (!disabled) onClick(cx); }).child(label);
 }
 function checkbox(t, id, on, label, toggle) {
